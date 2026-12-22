@@ -1,0 +1,14 @@
+# Swift Package Manager & build outputs
+.build/
+build/
+dist/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+
+# macOS & editor files
+.DS_Store
+*.tmp
+*.log
+*.swp
+*~
