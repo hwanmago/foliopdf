@@ -8,7 +8,7 @@ A fast, 100% offline native macOS PDF editor built with SwiftUI, PDFKit, CoreGra
 - **Hybrid Detection for Bold / Outlined / Scanned Text**: Combines full character-range PDFKit extraction, horizontal table-gap splitting, AcroForm/FreeText annotation extraction, and automatic offline Vision OCR (`ko-KR`, `en-US`) so bold headings, dates, and scanned lines become editable automatically. You can also drag a rectangle over any unboxed area in **Edit Text** mode to OCR and replace it directly.
 - **Permanent Redaction**: Removes underlying text operators (including partial-line right-side redactions and 90°/270° rotated pages) and paints solid black over the redacted area. Save aborts with an error instead of silently writing unstripped text.
 - **Page Organizer**: Drag-to-reorder thumbnails, rotate left/right, insert blank pages, duplicate, delete, merge another PDF, and extract pages.
-- **Annotations, Signatures & Stamps**: Highlight, underline, strikeout, freehand ink, rectangles, ellipses, arrows, sticky notes, a reusable trackpad/mouse signature pad, and transparent PNG stamp/image placement.
+- **Annotations, Signatures & Reusable Stamps**: Highlight, underline, strikeout, freehand ink, rectangles, ellipses, arrows, sticky notes, a reusable trackpad/mouse signature pad, a **local stamp library**, **smart light/gray background removal** (with sensitivity slider & live preview), a **built-in Korean seal generator**, and **4-corner drag resize handles** + Inspector size slider for placed signatures, stamps, and images.
 - **Search, Metadata & Undo/Redo**: Find text (`⌘F`), edit PDF title/author/subject/keywords, and undo/redo (`⌘Z` / `⇧⌘Z`) with atomic saves that preserve the current page.
 
 ## Requirements
@@ -21,7 +21,7 @@ A fast, 100% offline native macOS PDF editor built with SwiftUI, PDFKit, CoreGra
 
 ### Option 1: Download from GitHub Releases (No Xcode needed)
 
-1. Download `FolioPDF-v1.0.0-macos-arm64.zip` from the **Releases** page.
+1. Download `FolioPDF-v1.1.0-macos-arm64.zip` from the **Releases** page.
 2. Double-click the `.zip` file to extract `FolioPDF.app`.
 3. Move `FolioPDF.app` to `/Applications` (or `~/Applications`).
 4. **First launch (ad-hoc signed build)**: If macOS Gatekeeper shows a warning because the build is not notarized with a paid Apple Developer ID, either right-click `FolioPDF.app` → **Open** → **Open**, or run:
@@ -69,11 +69,11 @@ You can also right-click any `.pdf` file in Finder → **Open With** → **Folio
 ./scripts/package_release.sh
 ```
 
-Outputs `dist/FolioPDF-v1.0.0-macos-arm64.zip` along with its SHA-256 checksum for uploading to GitHub Releases.
+Outputs `dist/FolioPDF-v1.1.0-macos-arm64.zip` along with its SHA-256 checksum for uploading to GitHub Releases.
 
 ## Privacy & Offline Guarantee
 
-FolioPDF makes zero network requests and sends zero telemetry. PDF parsing, text editing, redaction, offline Korean/English Vision OCR, and saved signatures (`~/Library/Application Support/FolioPDF/signatures`) stay entirely on your Mac.
+FolioPDF makes zero network requests and sends zero telemetry. PDF parsing, text editing, redaction, offline Korean/English Vision OCR, saved signatures (`~/Library/Application Support/FolioPDF/signatures`), and saved stamps (`~/Library/Application Support/FolioPDF/stamps`) stay entirely on your Mac.
 
 ## Architecture & Testing
 
@@ -89,6 +89,10 @@ Run the test suite with:
 swift test
 ```
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for English and Korean release notes.
+
 ## License
 
 MIT License — see [LICENSE](LICENSE).
@@ -100,7 +104,7 @@ MIT License — see [LICENSE](LICENSE).
 **FolioPDF**는 100% 오프라인으로 동작하는 macOS 네이티브 PDF 편집기입니다. 외부 서버나 의존성 없이 Apple 기본 프레임워크만 사용합니다.
 
 ### 설치 방법
-1. **Releases에서 받기**: `FolioPDF-v1.0.0-macos-arm64.zip` 압축 해제 → `FolioPDF.app`을 `Applications` 폴더로 이동 → 첫 실행 시 경고가 뜨면 우클릭 **열기** 또는 `xattr -cr /Applications/FolioPDF.app` 실행
+1. **Releases에서 받기**: `FolioPDF-v1.1.0-macos-arm64.zip` 압축 해제 → `FolioPDF.app`을 `Applications` 폴더로 이동 → 첫 실행 시 경고가 뜨면 우클릭 **열기** 또는 `xattr -cr /Applications/FolioPDF.app` 실행
 2. **소스에서 직접 빌드** (macOS 14+, Xcode Command Line Tools 필요):
    ```bash
    git clone https://github.com/hwanmago/foliopdf.git
@@ -111,4 +115,4 @@ MIT License — see [LICENSE](LICENSE).
 ### 사용 팁
 - **기존 글자 수정**: `Edit Text` (`⌘E`) 모드에서 점선 박스를 **한 번 클릭**해 바로 수정 → `Esc` → **`Save` (`⌘S`)**
 - **박스가 안 뜨는 날짜/제목/이미지 글자**: 빈 영역을 마우스로 드래그하면 해당 영역만 고해상도 OCR로 읽어 바로 수정할 수 있습니다.
-- **싸인·도장**: 상단 툴바의 서명 아이콘(직접 그리기/재사용) 또는 사진 아이콘(투명 PNG 도장 이미지 배치) 클릭 후 PDF의 원하는 위치를 클릭하세요.
+- **싸인·도장 보관함**: 상단 툴바의 서명 아이콘(직접 그리기/재사용) 또는 도장 아이콘(이미지 불러오기 + 흰/회색 배경 자동 투명화 + 한글 도장 직접 생성) 클릭 후 PDF의 원하는 위치를 클릭하세요. 배치된 싸인·도장은 4개 모서리 드래그 또는 우측 인스펙터 슬라이더로 크기를 조절할 수 있습니다.

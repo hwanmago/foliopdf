@@ -95,9 +95,47 @@ struct InspectorPanelView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             case .image(let img):
-                Text(img.isSignature ? "Placed signature image" : "Placed image overlay")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                let aspect = img.bounds.width > 0 ? img.bounds.height / img.bounds.width : 1.0
+                VStack(alignment: .leading, spacing: DesignTokens.space3) {
+                    Text(img.isSignature ? "Placed signature image" : "Placed stamp or image")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: DesignTokens.space1) {
+                        HStack {
+                            Text("Size")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(Int(round(img.bounds.width))) × \(Int(round(img.bounds.height))) pt")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(value: Binding(
+                            get: { Double(img.bounds.width) },
+                            set: { newWidth in
+                                let w = CGFloat(newWidth)
+                                let h = max(16, w * aspect)
+                                var updated = img
+                                updated.bounds = CGRect(
+                                    x: img.bounds.midX - w / 2,
+                                    y: img.bounds.midY - h / 2,
+                                    width: w,
+                                    height: h
+                                )
+                                controller.updateAnnotation(.image(updated), recordUndo: false)
+                            }
+                        ), in: 20...360)
+                    }
+
+                    Button {
+                        controller.removeBackgroundFromSelectedImage()
+                    } label: {
+                        Label("Remove Light Background", systemImage: "checkerboard.rectangle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
 
             Divider()

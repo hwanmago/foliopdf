@@ -41,24 +41,22 @@ public final class DocumentSessionController: ObservableObject {
 
     @Published public private(set) var canUndo: Bool = false
     @Published public private(set) var canRedo: Bool = false
-    @Published public private(set) var savedSignatures: [SavedSignature] = []
     @Published public private(set) var revisionToken: Int = 0
     @Published public private(set) var thumbnailRevision: Int = 0
 
+    public let assetLibrary = StampSignatureLibrary()
     public var pendingImageToPlace: Data?
     public var pendingImageIsSignature: Bool = false
+    public var pendingImageDefaultWidth: CGFloat?
 
     private let docAdapter = PDFKitDocumentAdapter()
     private let textUseCase = TextEditingUseCase()
     private let annotationUseCase = AnnotationUseCase()
-    private let signatureStore = SignatureFileStore()
     private var history = UndoHistory<EditorSnapshot>()
     private var ocrCompletedPages = Set<Int>()
     private var ocrInFlightPages = Set<Int>()
 
-    public init() {
-        savedSignatures = signatureStore.loadAll()
-    }
+    public init() {}
 
     public var displayTitle: String {
         documentURL?.lastPathComponent ?? (document != nil ? "Untitled.pdf" : "FolioPDF")
@@ -102,12 +100,7 @@ public final class DocumentSessionController: ObservableObject {
         document = doc
         documentURL = url
         pageCount = doc.pageCount
-        let targetPage: Int
-        if let preservePageIndex {
-            targetPage = max(0, min(preservePageIndex, max(0, doc.pageCount - 1)))
-        } else {
-            targetPage = 0
-        }
+        let targetPage = preservePageIndex.map { max(0, min($0, max(0, doc.pageCount - 1))) } ?? 0
         currentPageIndex = targetPage
         textBlocksByPage = [:]
         annotations = []
@@ -119,7 +112,9 @@ public final class DocumentSessionController: ObservableObject {
         metadata = docAdapter.readMetadata(from: doc)
         history.clear()
         syncHistoryFlags()
+        isBusy = false
         isDirty = false
+        errorMessage = nil
         clearSearch()
         ensureTextBlocksDetected(for: targetPage)
         revisionToken += 1
@@ -127,10 +122,7 @@ public final class DocumentSessionController: ObservableObject {
     }
 
     public func saveDocument() {
-        guard let url = documentURL else {
-            return
-        }
-        saveDocument(to: url)
+        if let url = documentURL { saveDocument(to: url) }
     }
 
     public func saveDocument(to url: URL) {
@@ -273,7 +265,11 @@ public final class DocumentSessionController: ObservableObject {
         isBusy = true
         statusMessage = "Reading selected text area..."
         Task { [weak self] in
-            defer { self?.isBusy = false }
+            defer {
+                if let currentDoc = self?.document, ObjectIdentifier(currentDoc) == docIdentity {
+                    self?.isBusy = false
+                }
+            }
             guard let self else { return }
             let block = await self.textUseCase.createRegionEditBlock(on: page, pageIndex: pageIndex, rect: rect)
             guard let currentDoc = self.document, ObjectIdentifier(currentDoc) == docIdentity else { return }
@@ -401,9 +397,13 @@ public final class DocumentSessionController: ObservableObject {
                     : "OCR ready (\(addedCount) new editable blocks found)."
                 revisionToken += 1
             } catch {
-                errorMessage = "OCR failed: \(error.localizedDescription)"
+                if let currentDoc = document, ObjectIdentifier(currentDoc) == docIdentity {
+                    errorMessage = "OCR failed: \(error.localizedDescription)"
+                }
             }
-            isBusy = false
+            if let currentDoc = document, ObjectIdentifier(currentDoc) == docIdentity {
+                isBusy = false
+            }
         }
     }
 
@@ -448,29 +448,14 @@ public final class DocumentSessionController: ObservableObject {
         revisionToken += 1
     }
 
-    public func saveSignatureToLibrary(pngData: Data) {
-        do {
-            _ = try signatureStore.save(pngData: pngData)
-            savedSignatures = signatureStore.loadAll()
-            pendingImageToPlace = pngData
-            pendingImageIsSignature = true
-            activeTool = .signature
-            statusMessage = "Click on the PDF page to place your signature."
-        } catch {
-            errorMessage = "Could not save signature: \(error.localizedDescription)"
-        }
-    }
-
-    public func selectSavedSignatureForPlacement(_ signature: SavedSignature) {
-        pendingImageToPlace = signature.pngData
-        pendingImageIsSignature = true
-        activeTool = .signature
-        statusMessage = "Click on the PDF page to place your signature."
-    }
-
-    public func deleteSavedSignature(_ signature: SavedSignature) {
-        try? signatureStore.delete(signature)
-        savedSignatures = signatureStore.loadAll()
+    public func queueAssetPlacement(pngData: Data, isSignature: Bool, defaultWidth: CGFloat? = nil) {
+        pendingImageToPlace = pngData
+        pendingImageIsSignature = isSignature
+        pendingImageDefaultWidth = defaultWidth
+        activeTool = isSignature ? .signature : .image
+        statusMessage = isSignature
+            ? "Click on the PDF page to place your signature."
+            : "Click on the PDF page to place the stamp or image."
     }
 
     public func queueImagePlacement(from url: URL) {
@@ -481,10 +466,25 @@ public final class DocumentSessionController: ObservableObject {
             errorMessage = "Could not load image file."
             return
         }
-        pendingImageToPlace = png
-        pendingImageIsSignature = false
-        activeTool = .image
-        statusMessage = "Click on the PDF page to place the image."
+        queueAssetPlacement(pngData: png, isSignature: false, defaultWidth: nil)
+    }
+
+    public func removeBackgroundFromSelectedImage(sensitivity: Double = 0.55) {
+        guard case .image(var overlay) = selectedAnnotation,
+              let cleaned = StampImageProcessor.removeLightBackground(from: overlay.pngData, sensitivity: sensitivity) else {
+            if case .image = selectedAnnotation { errorMessage = "Could not remove background from this image." }
+            return
+        }
+        if let img = NSImage(data: cleaned), img.size.width > 0, img.size.height > 0 {
+            let newAspect = img.size.height / img.size.width
+            let old = overlay.bounds
+            let fitW = min(old.width, old.height / newAspect)
+            let fitH = fitW * newAspect
+            overlay.bounds = CGRect(x: old.midX - fitW / 2, y: old.midY - fitH / 2, width: fitW, height: fitH)
+        }
+        overlay.pngData = cleaned
+        updateAnnotation(.image(overlay), recordUndo: true)
+        statusMessage = "Removed image background."
     }
 
     // MARK: - Page Operations

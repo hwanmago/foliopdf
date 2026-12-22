@@ -31,11 +31,16 @@ final class PageOverlayNSView: NSView {
         case moveTextBlock(id: UUID, originOffset: CGPoint, initialBlock: EditableTextBlock)
         case resizeTextBlock(id: UUID, handle: ResizeHandle, initialBlock: EditableTextBlock)
         case moveAnnotation(id: UUID, lastPoint: CGPoint, initialItem: AnnotationItem)
+        case resizeImage(id: UUID, corner: ImageResizeCorner, initialImage: ImageOverlay)
     }
 
     private enum ResizeHandle {
         case bottomRight
         case rightEdge
+    }
+
+    private enum ImageResizeCorner {
+        case topLeft, topRight, bottomLeft, bottomRight
     }
 
     private var dragMode: DragMode = .none
@@ -104,9 +109,32 @@ final class PageOverlayNSView: NSView {
         }
 
         if controller.activeTool == .select || controller.activeTool.isMarkupSelectionTool {
+            if let selected = controller.selectedAnnotation,
+               selected.pageIndex == pageIndex,
+               case .image(let overlay) = selected,
+               hitImageResizeHandle(for: overlay, viewPt: local) != nil {
+                return self
+            }
             return hitAnnotation(at: pdfPoint(fromView: local)) != nil ? self : nil
         }
         return self
+    }
+
+    private func hitImageResizeHandle(for overlay: ImageOverlay, viewPt: CGPoint) -> ImageResizeCorner? {
+        let selRect = viewRect(fromPDF: overlay.bounds).insetBy(dx: -3, dy: -3)
+        let pad: CGFloat = 8
+        let corners: [(ImageResizeCorner, CGPoint)] = [
+            (.bottomLeft, CGPoint(x: selRect.minX, y: selRect.minY)),
+            (.bottomRight, CGPoint(x: selRect.maxX, y: selRect.minY)),
+            (.topLeft, CGPoint(x: selRect.minX, y: selRect.maxY)),
+            (.topRight, CGPoint(x: selRect.maxX, y: selRect.maxY))
+        ]
+        for (corner, pt) in corners {
+            if CGRect(x: pt.x - pad, y: pt.y - pad, width: pad * 2, height: pad * 2).contains(viewPt) {
+                return corner
+            }
+        }
+        return nil
     }
 
     private func hitTextBlock(at pdfPt: CGPoint) -> EditableTextBlock? {
@@ -216,6 +244,17 @@ final class PageOverlayNSView: NSView {
         let viewPt = convert(event.locationInWindow, from: nil)
         let pdfPt = pdfPoint(fromView: viewPt)
 
+        // Allow resizing selected stamp/signature/image from its corner handles in any selection/edit mode.
+        if let selected = controller.selectedAnnotation,
+           selected.pageIndex == pageIndex,
+           case .image(let overlay) = selected,
+           let corner = hitImageResizeHandle(for: overlay, viewPt: viewPt) {
+            controller.endEditingTextBlock()
+            dragMode = .resizeImage(id: overlay.id, corner: corner, initialImage: overlay)
+            needsDisplay = true
+            return
+        }
+
         switch controller.activeTool {
         case .editText:
             handleEditTextMouseDown(controller: controller, event: event, viewPt: viewPt, pdfPt: pdfPt)
@@ -272,18 +311,29 @@ final class PageOverlayNSView: NSView {
         }
         controller.endEditingTextBlock()
         controller.selectedTextBlockID = nil
+        if let hitAnnot = hitAnnotation(at: pdfPt) {
+            controller.selectedAnnotationID = hitAnnot.id
+            dragMode = .moveAnnotation(id: hitAnnot.id, lastPoint: pdfPt, initialItem: hitAnnot)
+            return
+        }
         dragMode = .drawEditRegion(start: pdfPt, current: pdfPt)
     }
 
     private func placePendingImageIfAny(controller: DocumentSessionController, at pdfPt: CGPoint) {
         guard let data = controller.pendingImageToPlace, let nsImage = NSImage(data: data) else { return }
         let isSig = controller.pendingImageIsSignature
-        let width: CGFloat = isSig ? 150 : min(220, max(80, nsImage.size.width))
+        let width: CGFloat
+        if let explicit = controller.pendingImageDefaultWidth {
+            width = explicit
+        } else {
+            width = isSig ? 150 : min(220, max(80, nsImage.size.width))
+        }
         let aspect = nsImage.size.width > 0 ? nsImage.size.height / nsImage.size.width : 0.4
         let height = max(24, width * aspect)
         let rect = CGRect(x: pdfPt.x - width / 2, y: pdfPt.y - height / 2, width: width, height: height)
         controller.addAnnotation(.image(ImageOverlay(pageIndex: pageIndex, bounds: rect, pngData: data, isSignature: isSig)))
         controller.pendingImageToPlace = nil
+        controller.pendingImageDefaultWidth = nil
         controller.activeTool = .select
     }
 
@@ -341,8 +391,52 @@ final class PageOverlayNSView: NSView {
             dragMode = .moveAnnotation(id: id, lastPoint: pdfPt, initialItem: item)
             controller.updateAnnotation(item, recordUndo: !dragRecordedUndo)
             dragRecordedUndo = true
+        case .resizeImage(let id, let corner, let initial):
+            let updatedBounds = resizedImageBounds(
+                initial: initial.bounds,
+                corner: corner,
+                to: pdfPt,
+                preserveAspect: !event.modifierFlags.contains(.shift)
+            )
+            var updated = initial
+            updated.bounds = updatedBounds
+            controller.updateAnnotation(.image(updated), recordUndo: !dragRecordedUndo)
+            dragRecordedUndo = true
+            _ = id
         }
         needsDisplay = true
+    }
+
+    private func resizedImageBounds(
+        initial: CGRect,
+        corner: ImageResizeCorner,
+        to pt: CGPoint,
+        preserveAspect: Bool
+    ) -> CGRect {
+        let minSize: CGFloat = 18
+        let anchorX: CGFloat
+        let anchorY: CGFloat
+        let signX: CGFloat
+        let signY: CGFloat
+        switch corner {
+        case .topRight:    anchorX = initial.minX; anchorY = initial.minY; signX = 1;  signY = 1
+        case .topLeft:     anchorX = initial.maxX; anchorY = initial.minY; signX = -1; signY = 1
+        case .bottomRight: anchorX = initial.minX; anchorY = initial.maxY; signX = 1;  signY = -1
+        case .bottomLeft:  anchorX = initial.maxX; anchorY = initial.maxY; signX = -1; signY = -1
+        }
+        var newW = max(minSize, (pt.x - anchorX) * signX)
+        var newH = max(minSize, (pt.y - anchorY) * signY)
+        if preserveAspect && initial.width > 0 && initial.height > 0 {
+            let aspect = initial.height / initial.width
+            if newW * aspect >= minSize {
+                newH = newW * aspect
+            } else {
+                newW = newH / aspect
+            }
+        }
+        let originX = signX > 0 ? anchorX : anchorX - newW
+        let originY = signY > 0 ? anchorY : anchorY - newH
+        return CGRect(x: originX, y: originY, width: newW, height: newH)
     }
 
     override func mouseUp(with event: NSEvent) {

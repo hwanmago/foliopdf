@@ -122,6 +122,25 @@ enum PageOverlayRenderer {
                 ctx.setLineWidth(1.5)
                 ctx.setLineDash(phase: 0, lengths: [4, 2])
                 ctx.stroke(selRect)
+
+                if case .image = item {
+                    ctx.setLineDash(phase: 0, lengths: [])
+                    let handleSize: CGFloat = 8
+                    let corners = [
+                        CGPoint(x: selRect.minX, y: selRect.minY),
+                        CGPoint(x: selRect.maxX, y: selRect.minY),
+                        CGPoint(x: selRect.minX, y: selRect.maxY),
+                        CGPoint(x: selRect.maxX, y: selRect.maxY)
+                    ]
+                    for corner in corners {
+                        let hr = CGRect(x: corner.x - handleSize / 2, y: corner.y - handleSize / 2, width: handleSize, height: handleSize)
+                        ctx.setFillColor(NSColor.white.cgColor)
+                        ctx.fillEllipse(in: hr)
+                        ctx.setStrokeColor(NSColor.controlAccentColor.cgColor)
+                        ctx.setLineWidth(1.5)
+                        ctx.strokeEllipse(in: hr)
+                    }
+                }
                 ctx.restoreGState()
             }
         }

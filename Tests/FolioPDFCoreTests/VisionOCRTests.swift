@@ -147,4 +147,24 @@ final class VisionOCRTests: XCTestCase {
         let dateBlock = try XCTUnwrap(ocrBlocks.first(where: { $0.text.contains("2025") }))
         XCTAssertGreaterThan(dateBlock.bounds.width, dateBlock.bounds.height, "OCR bounds on 90°-rotated page must stay horizontal (unrotated PDF space); got \(dateBlock.bounds)")
     }
+
+    @MainActor
+    func testSwitchingDocumentDuringOCRResetsIsBusy() async throws {
+        let fixture = makeHybridNativeAndImageBoldPDF()
+        let urlA = FileManager.default.temporaryDirectory.appendingPathComponent("foliopdf_swA_\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: urlA) }
+        try fixture.data.write(to: urlA)
+
+        let controller = DocumentSessionController()
+        controller.openDocument(at: urlA)
+        controller.runOCR(onCurrentPage: true)
+        XCTAssertTrue(controller.isBusy)
+
+        // Immediately switch to a fresh blank document while Doc A's OCR is in flight.
+        controller.newBlankDocument()
+        XCTAssertFalse(controller.isBusy, "Switching documents during OCR must reset isBusy immediately")
+
+        try await Task.sleep(nanoseconds: 600_000_000)
+        XCTAssertFalse(controller.isBusy, "Stale OCR completion must not leave isBusy stuck true")
+    }
 }

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct EditorToolbarView: View {
     @ObservedObject var controller: DocumentSessionController
     @Binding var showSignatureSheet: Bool
+    @Binding var showStampSheet: Bool
     let onOpen: () -> Void
     let onSave: () -> Void
     let onSaveAs: () -> Void
@@ -39,8 +40,12 @@ struct EditorToolbarView: View {
                         toolButton(tool)
                     }
 
-                    toolbarIconButton(systemName: "signature", help: "Insert Signature") {
+                    toolbarIconButton(systemName: "signature", help: "Signature Library") {
                         showSignatureSheet = true
+                    }
+
+                    toolbarIconButton(systemName: "seal", help: "Stamp Library & Generator") {
+                        showStampSheet = true
                     }
 
                     toolbarIconButton(systemName: "photo", help: "Insert Image") {

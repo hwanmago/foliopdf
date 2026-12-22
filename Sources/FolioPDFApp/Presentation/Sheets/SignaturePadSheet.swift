@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SignaturePadSheet: View {
     @ObservedObject var controller: DocumentSessionController
+    @ObservedObject var library: StampSignatureLibrary
     @Environment(\.dismiss) private var dismiss
     @State private var strokes: [[CGPoint]] = []
     @State private var activeStroke: [CGPoint] = []
@@ -72,22 +73,27 @@ struct SignaturePadSheet: View {
                 Spacer()
                 Button("Save & Place") {
                     if let data = renderSignaturePNG(size: CGSize(width: 480, height: 160)) {
-                        controller.saveSignatureToLibrary(pngData: data)
-                        dismiss()
+                        do {
+                            let saved = try library.saveSignature(pngData: data)
+                            controller.queueAssetPlacement(pngData: saved.pngData, isSignature: true, defaultWidth: 150)
+                            dismiss()
+                        } catch {
+                            controller.errorMessage = error.localizedDescription
+                        }
                     }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(strokes.isEmpty)
             }
 
-            if !controller.savedSignatures.isEmpty {
+            if !library.savedSignatures.isEmpty {
                 Divider()
                 Text("Saved Signatures")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: DesignTokens.space2) {
-                        ForEach(controller.savedSignatures) { sig in
+                        ForEach(library.savedSignatures) { sig in
                             ZStack(alignment: .topTrailing) {
                                 Group {
                                     if let nsImg = NSImage(data: sig.pngData) {
@@ -105,12 +111,12 @@ struct SignaturePadSheet: View {
                                         .stroke(DesignTokens.borderSubtle, lineWidth: 1)
                                 )
                                 .onTapGesture {
-                                    controller.selectSavedSignatureForPlacement(sig)
+                                    controller.queueAssetPlacement(pngData: sig.pngData, isSignature: true, defaultWidth: 150)
                                     dismiss()
                                 }
 
                                 Button {
-                                    controller.deleteSavedSignature(sig)
+                                    library.deleteSignature(sig)
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
                                         .font(.caption)

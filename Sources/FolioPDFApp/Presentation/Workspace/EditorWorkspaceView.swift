@@ -8,6 +8,7 @@ struct EditorWorkspaceView: View {
     @ObservedObject var controller: DocumentSessionController
     @State private var pdfViewRef: PDFView?
     @State private var showSignatureSheet = false
+    @State private var showStampSheet = false
     @State private var isDropTargeted = false
 
     var body: some View {
@@ -20,7 +21,10 @@ struct EditorWorkspaceView: View {
         }
         .frame(minWidth: 980, minHeight: 640)
         .sheet(isPresented: $showSignatureSheet) {
-            SignaturePadSheet(controller: controller)
+            SignaturePadSheet(controller: controller, library: controller.assetLibrary)
+        }
+        .sheet(isPresented: $showStampSheet) {
+            StampLibrarySheet(controller: controller, library: controller.assetLibrary)
         }
         .onDrop(of: [UTType.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers: providers)
@@ -100,6 +104,7 @@ struct EditorWorkspaceView: View {
             EditorToolbarView(
                 controller: controller,
                 showSignatureSheet: $showSignatureSheet,
+                showStampSheet: $showStampSheet,
                 onOpen: openPDFDialog,
                 onSave: savePDFAction,
                 onSaveAs: saveAsPDFDialog
