@@ -6,6 +6,7 @@ APP_NAME="FolioPDF"
 INSTALL_DIR="${HOME}/Applications"
 BUILD_BUNDLE="${PROJECT_DIR}/build/${APP_NAME}.app"
 INSTALL_BUNDLE="${INSTALL_DIR}/${APP_NAME}.app"
+ICON_SOURCE="${PROJECT_DIR}/Assets/AppIcon-source.png"
 ICONSET_DIR="${PROJECT_DIR}/build/${APP_NAME}.iconset"
 ICON_SCRIPT="${PROJECT_DIR}/build/generate_icon.swift"
 
@@ -27,6 +28,10 @@ if [[ ! -f "${BIN_PATH}" ]]; then
 fi
 
 echo "2/5 Generating app icon..."
+if [[ ! -f "${ICON_SOURCE}" ]]; then
+    echo "ERROR: Icon source not found at ${ICON_SOURCE}" >&2
+    exit 1
+fi
 rm -rf "${BUILD_BUNDLE}" "${ICONSET_DIR}"
 mkdir -p "${BUILD_BUNDLE}/Contents/MacOS" "${BUILD_BUNDLE}/Contents/Resources" "${ICONSET_DIR}"
 
@@ -34,7 +39,17 @@ cat > "${ICON_SCRIPT}" << 'SWIFT'
 import AppKit
 import CoreGraphics
 
-let outDir = CommandLine.arguments[1]
+let srcPath = CommandLine.arguments[1]
+let outDir = CommandLine.arguments[2]
+
+guard let nsImage = NSImage(contentsOfFile: srcPath),
+      let tiff = nsImage.tiffRepresentation,
+      let srcRep = NSBitmapImageRep(data: tiff),
+      let cgImage = srcRep.cgImage else {
+    fputs("ERROR: Failed to load icon source at \(srcPath)\n", stderr)
+    exit(1)
+}
+
 let sizes: [(name: String, px: Int)] = [
     ("icon_16x16.png", 16),
     ("icon_16x16@2x.png", 32),
@@ -58,60 +73,57 @@ for item in sizes {
         samplesPerPixel: 4,
         hasAlpha: true,
         isPlanar: false,
-        colorSpaceName: .deviceRGB,
+        colorSpaceName: .calibratedRGB,
         bytesPerRow: 0,
         bitsPerPixel: 0
     )!
+    rep.size = NSSize(width: item.px, height: item.px)
     let ctx = NSGraphicsContext(bitmapImageRep: rep)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = ctx
     let cg = ctx.cgContext
+    cg.clear(CGRect(x: 0, y: 0, width: s, height: s))
 
-    let inset = s * 0.08
-    let bgRect = CGRect(x: inset, y: inset, width: s - inset * 2, height: s - inset * 2)
-    let bgPath = CGPath(roundedRect: bgRect, cornerWidth: s * 0.2, cornerHeight: s * 0.2, transform: nil)
+    let inset = s * 0.0977
+    let tile = s - inset * 2
+    let corner = tile * 0.2237
+    let bgRect = CGRect(x: inset, y: inset, width: tile, height: tile)
+    let bgPath = CGPath(roundedRect: bgRect, cornerWidth: corner, cornerHeight: corner, transform: nil)
+
+    if item.px >= 32 {
+        cg.saveGState()
+        cg.setShadow(
+            offset: CGSize(width: 0, height: -s * 0.012),
+            blur: s * 0.024,
+            color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.24)
+        )
+        cg.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+        cg.addPath(bgPath)
+        cg.fillPath()
+        cg.restoreGState()
+    }
+
     cg.saveGState()
     cg.addPath(bgPath)
     cg.clip()
-    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-    let colors = [
-        CGColor(srgbRed: 0.14, green: 0.34, blue: 0.86, alpha: 1.0),
-        CGColor(srgbRed: 0.07, green: 0.19, blue: 0.56, alpha: 1.0)
-    ] as CFArray
-    let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0.0, 1.0])!
-    cg.drawLinearGradient(grad, start: CGPoint(x: 0, y: s), end: CGPoint(x: s, y: 0), options: [])
+    cg.interpolationQuality = .high
+    cg.draw(cgImage, in: bgRect)
     cg.restoreGState()
 
-    // White document sheet
-    let docW = s * 0.48
-    let docH = s * 0.60
-    let docX = (s - docW) / 2
-    let docY = (s - docH) / 2
-    let docRect = CGRect(x: docX, y: docY, width: docW, height: docH)
-    let docPath = CGPath(roundedRect: docRect, cornerWidth: s * 0.04, cornerHeight: s * 0.04, transform: nil)
-    cg.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.96))
-    cg.addPath(docPath)
-    cg.fillPath()
-
-    // Subtle text lines
-    cg.setFillColor(CGColor(srgbRed: 0.16, green: 0.33, blue: 0.78, alpha: 0.28))
-    let lineH = max(1, s * 0.032)
-    let lineX = docX + docW * 0.16
-    let widths: [CGFloat] = [0.68, 0.54, 0.62, 0.42]
-    for (idx, wFrac) in widths.enumerated() {
-        let ly = docY + docH * (0.72 - CGFloat(idx) * 0.15)
-        let lRect = CGRect(x: lineX, y: ly, width: docW * wFrac, height: lineH)
-        let lPath = CGPath(roundedRect: lRect, cornerWidth: lineH / 2, cornerHeight: lineH / 2, transform: nil)
-        cg.addPath(lPath)
-        cg.fillPath()
-    }
-
-    // Accent edit cursor bar
-    cg.setFillColor(CGColor(srgbRed: 0.95, green: 0.35, blue: 0.22, alpha: 1.0))
-    let barRect = CGRect(x: docX + docW * 0.62, y: docY + docH * 0.18, width: max(1.5, s * 0.045), height: docH * 0.18)
-    let barPath = CGPath(roundedRect: barRect, cornerWidth: barRect.width / 2, cornerHeight: barRect.width / 2, transform: nil)
-    cg.addPath(barPath)
-    cg.fillPath()
+    cg.saveGState()
+    let rimWidth = max(0.75, s * 0.0025)
+    let rimRect = bgRect.insetBy(dx: rimWidth / 2, dy: rimWidth / 2)
+    let rimPath = CGPath(
+        roundedRect: rimRect,
+        cornerWidth: max(0, corner - rimWidth / 2),
+        cornerHeight: max(0, corner - rimWidth / 2),
+        transform: nil
+    )
+    cg.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.26))
+    cg.setLineWidth(rimWidth)
+    cg.addPath(rimPath)
+    cg.strokePath()
+    cg.restoreGState()
 
     NSGraphicsContext.restoreGraphicsState()
     let data = rep.representation(using: .png, properties: [:])!
@@ -119,7 +131,7 @@ for item in sizes {
 }
 SWIFT
 
-swift "${ICON_SCRIPT}" "${ICONSET_DIR}"
+swift "${ICON_SCRIPT}" "${ICON_SOURCE}" "${ICONSET_DIR}"
 iconutil -c icns "${ICONSET_DIR}" -o "${BUILD_BUNDLE}/Contents/Resources/AppIcon.icns"
 
 echo "3/5 Assembling ${APP_NAME}.app..."
@@ -149,9 +161,9 @@ cat > "${BUILD_BUNDLE}/Contents/Info.plist" << 'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.0</string>
+    <string>1.1.1</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
@@ -188,6 +200,7 @@ mkdir -p "${INSTALL_DIR}"
 rm -rf "${INSTALL_BUNDLE}"
 cp -R "${BUILD_BUNDLE}" "${INSTALL_BUNDLE}"
 rm -rf "${PROJECT_DIR}/build"
+touch "${INSTALL_BUNDLE}"
 
 LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 if [[ -x "${LSREG}" ]]; then

@@ -1,3 +1,5 @@
+<img src="Assets/AppIcon-preview.png" width="96" alt="FolioPDF app icon" />
+
 # FolioPDF
 
 A fast, 100% offline native macOS PDF editor built with SwiftUI, PDFKit, CoreGraphics, CoreText, and Vision. No Electron, no local web server, and zero external dependencies.
@@ -21,7 +23,7 @@ A fast, 100% offline native macOS PDF editor built with SwiftUI, PDFKit, CoreGra
 
 ### Option 1: Download from GitHub Releases (No Xcode needed)
 
-1. Download `FolioPDF-v1.1.0-macos-arm64.zip` from the **Releases** page.
+1. Download `FolioPDF-v1.1.1-macos-arm64.zip` from the **Releases** page.
 2. Double-click the `.zip` file to extract `FolioPDF.app`.
 3. Move `FolioPDF.app` to `/Applications` (or `~/Applications`).
 4. **First launch (ad-hoc signed build)**: If macOS Gatekeeper shows a warning because the build is not notarized with a paid Apple Developer ID, either right-click `FolioPDF.app` → **Open** → **Open**, or run:
@@ -69,7 +71,7 @@ You can also right-click any `.pdf` file in Finder → **Open With** → **Folio
 ./scripts/package_release.sh
 ```
 
-Outputs `dist/FolioPDF-v1.1.0-macos-arm64.zip` along with its SHA-256 checksum for uploading to GitHub Releases.
+Outputs `dist/FolioPDF-v1.1.1-macos-arm64.zip` along with its SHA-256 checksum for uploading to GitHub Releases.
 
 ## Privacy & Offline Guarantee
 
@@ -104,7 +106,7 @@ MIT License — see [LICENSE](LICENSE).
 **FolioPDF**는 100% 오프라인으로 동작하는 macOS 네이티브 PDF 편집기입니다. 외부 서버나 의존성 없이 Apple 기본 프레임워크만 사용합니다.
 
 ### 설치 방법
-1. **Releases에서 받기**: `FolioPDF-v1.1.0-macos-arm64.zip` 압축 해제 → `FolioPDF.app`을 `Applications` 폴더로 이동 → 첫 실행 시 경고가 뜨면 우클릭 **열기** 또는 `xattr -cr /Applications/FolioPDF.app` 실행
+1. **Releases에서 받기**: `FolioPDF-v1.1.1-macos-arm64.zip` 압축 해제 → `FolioPDF.app`을 `Applications` 폴더로 이동 → 첫 실행 시 경고가 뜨면 우클릭 **열기** 또는 `xattr -cr /Applications/FolioPDF.app` 실행
 2. **소스에서 직접 빌드** (macOS 14+, Xcode Command Line Tools 필요):
    ```bash
    git clone https://github.com/hwanmago/foliopdf.git

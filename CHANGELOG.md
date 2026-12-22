@@ -2,6 +2,18 @@
 
 All notable changes to **FolioPDF** are documented in this file.
 
+## [1.1.1] - 2026-12-22
+
+### Changed
+- **New macOS App Icon (Stamping Desk Cat)**: Replaced the procedural blue square icon with a tactile 3D white cat mascot stamping a red circular seal onto a document sheet (`Assets/AppIcon-source.png`), masked to Apple macOS HIG squircle proportions with subtle drop shadow and inner rim highlight across all `16×16`–`1024×1024` `.icns` sizes.
+- **Build Pipeline & README Preview**: Updated `scripts/build_app.sh` to generate `AppIcon.icns` from `Assets/AppIcon-source.png`, touch the installed `.app` bundle before `lsregister` refresh, and added a squircle preview badge (`Assets/AppIcon-preview.png`) to `README.md`.
+
+### 한국어 업데이트 노트 (v1.1.1)
+- **새 macOS 앱 아이콘 적용 (도장 찍는 고양이)**: 기존 파란 문서 아이콘을 종이에 빨간 인감을 꾹 찍는 3D 흰 고양이 마스코트 아이콘(`Assets/AppIcon-source.png`)으로 교체했습니다. Apple macOS HIG 스쿼클 비율, 은은한 그림자, 림 하이라이트를 적용해 `16×16`~`1024×1024` 전체 `.icns` 해상도로 생성합니다.
+- **빌드 스크립트 & README 개선**: `scripts/build_app.sh`가 `Assets/AppIcon-source.png`에서 아이콘을 생성하고 설치 직후 `touch` 및 `lsregister`로 아이콘 캐시 갱신을 돕도록 개선했으며, `README.md` 상단에 아이콘 미리보기(`Assets/AppIcon-preview.png`)를 추가했습니다.
+
+---
+
 ## [1.1.0] - 2026-12-22
 
 ### Added
