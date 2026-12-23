@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/foliopdf-core",
+    "src-tauri",
+]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"
+codegen-units = 1

@@ -2,7 +2,7 @@
 
 # FolioPDF
 
-A fast, 100% offline native macOS PDF editor built with SwiftUI, PDFKit, CoreGraphics, CoreText, and Vision. No Electron, no local web server, and zero external dependencies.
+A fast, 100% offline native desktop PDF editor for **macOS** (SwiftUI + PDFKit + Vision) and **Windows** (Rust + PDFium + Windows OCR + Tauri 2). No Electron, no local web server, and zero cloud uploads.
 
 ## Features
 
@@ -15,15 +15,14 @@ A fast, 100% offline native macOS PDF editor built with SwiftUI, PDFKit, CoreGra
 
 ## Requirements
 
-- macOS 14.0 (Sonoma) or later
-- Apple Silicon (arm64) or Intel Mac (when building from source)
-- Xcode Command Line Tools (`xcode-select --install`) if building from source
+- **macOS**: macOS 14.0 (Sonoma) or later (Apple Silicon binary on Releases; Intel supported from source), Xcode Command Line Tools if building from source
+- **Windows**: Windows 10 (1809+) or Windows 11 (x64) with Microsoft Edge WebView2 Runtime (pre-installed on Windows 11)
 
 ## Installation
 
-### Option 1: Download from GitHub Releases (No Xcode needed)
+### macOS — Download from GitHub Releases (No Xcode needed)
 
-1. Download `FolioPDF-v1.1.1-macos-arm64.zip` from the **Releases** page.
+1. Download `FolioPDF-v1.2.0-macos-arm64.zip` from the **Releases** page.
 2. Double-click the `.zip` file to extract `FolioPDF.app`.
 3. Move `FolioPDF.app` to `/Applications` (or `~/Applications`).
 4. **First launch (ad-hoc signed build)**: If macOS Gatekeeper shows a warning because the build is not notarized with a paid Apple Developer ID, either right-click `FolioPDF.app` → **Open** → **Open**, or run:
@@ -31,8 +30,17 @@ A fast, 100% offline native macOS PDF editor built with SwiftUI, PDFKit, CoreGra
    xattr -cr /Applications/FolioPDF.app
    ```
 
-### Option 2: Build & Install from Source
+### Windows — Download from GitHub Releases (Portable, No installer needed)
 
+1. Download `FolioPDF-v1.2.0-windows-x64.zip` from the **Releases** page.
+2. Extract the `.zip` folder (keep `FolioPDF.exe` and `pdfium.dll` in the same folder).
+3. Double-click `FolioPDF.exe`.
+4. **First launch (unsigned open-source build)**: If Windows SmartScreen appears, click **More info** → **Run anyway**.
+5. *Optional Korean OCR*: Install the Korean Language Pack in **Settings → Time & language → Language & region** for offline Korean recognition in scanned PDFs.
+
+### Build & Install from Source
+
+**macOS:**
 ```bash
 git clone https://github.com/hwanmago/foliopdf.git
 cd foliopdf
@@ -48,6 +56,17 @@ open ~/Applications/FolioPDF.app
 ```
 
 You can also right-click any `.pdf` file in Finder → **Open With** → **FolioPDF**.
+
+**Windows** (requires Node.js 22+, Rust stable, and MSVC Build Tools):
+```powershell
+git clone https://github.com/hwanmago/foliopdf.git
+cd foliopdf
+# Download pinned PDFium (chromium/8218) win-x64 and extract bin/pdfium.dll next to the exe
+cd windows
+npm install
+npm run build
+cargo build --release --manifest-path src-tauri/Cargo.toml
+```
 
 ## Keyboard Shortcuts
 
@@ -71,7 +90,7 @@ You can also right-click any `.pdf` file in Finder → **Open With** → **Folio
 ./scripts/package_release.sh
 ```
 
-Outputs `dist/FolioPDF-v1.1.1-macos-arm64.zip` along with its SHA-256 checksum for uploading to GitHub Releases.
+Outputs `dist/FolioPDF-v1.2.0-macos-arm64.zip` along with its SHA-256 checksum for uploading to GitHub Releases. Windows portable zips are built automatically by `.github/workflows/build-windows.yml`.
 
 ## Privacy & Offline Guarantee
 
@@ -103,11 +122,12 @@ MIT License — see [LICENSE](LICENSE).
 
 ## 한국어 빠른 안내
 
-**FolioPDF**는 100% 오프라인으로 동작하는 macOS 네이티브 PDF 편집기입니다. 외부 서버나 의존성 없이 Apple 기본 프레임워크만 사용합니다.
+**FolioPDF**는 100% 오프라인으로 동작하는 **macOS · Windows** 네이티브 PDF 편집기입니다. 외부 서버나 클라우드 업로드 없이 각 OS 기본 엔진과 PDFium만 사용합니다.
 
 ### 설치 방법
-1. **Releases에서 받기**: `FolioPDF-v1.1.1-macos-arm64.zip` 압축 해제 → `FolioPDF.app`을 `Applications` 폴더로 이동 → 첫 실행 시 경고가 뜨면 우클릭 **열기** 또는 `xattr -cr /Applications/FolioPDF.app` 실행
-2. **소스에서 직접 빌드** (macOS 14+, Xcode Command Line Tools 필요):
+1. **macOS (Releases 다운로드)**: `FolioPDF-v1.2.0-macos-arm64.zip` 압축 해제 → `FolioPDF.app`을 `Applications` 폴더로 이동 → 첫 실행 시 경고가 뜨면 우클릭 **열기** 또는 `xattr -cr /Applications/FolioPDF.app` 실행
+2. **Windows (Releases 다운로드, 포터블)**: `FolioPDF-v1.2.0-windows-x64.zip` 압축 해제(`FolioPDF.exe`와 `pdfium.dll`을 같은 폴더에 유지) → `FolioPDF.exe` 실행 → 첫 실행 시 SmartScreen 경고가 뜨면 **추가 정보 → 실행** 클릭 *(스캔 PDF 한국어 OCR은 Windows 설정 → 시간 및 언어 → 한국어 언어 팩 설치 시 동작)*
+3. **macOS 소스에서 직접 빌드** (macOS 14+, Xcode Command Line Tools 필요):
    ```bash
    git clone https://github.com/hwanmago/foliopdf.git
    cd foliopdf

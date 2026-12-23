@@ -12,3 +12,16 @@ dist/
 *.log
 *.swp
 *~
+
+# Windows / Rust / Tauri build outputs
+windows/target/
+windows/src-tauri/target/
+windows/src-tauri/gen/
+windows/src-tauri/resources/
+windows/node_modules/
+windows/dist/
+windows/.pdfium-cache/
+*.dll
+*.dylib
+*.exe
+*.msi

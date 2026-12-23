@@ -3,7 +3,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="FolioPDF"
-VERSION="1.1.1"
+VERSION="1.2.0"
 ARCH="$(uname -m)"
 INSTALL_BUNDLE="${HOME}/Applications/${APP_NAME}.app"
 DIST_DIR="${PROJECT_DIR}/dist"

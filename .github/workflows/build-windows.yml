@@ -1,0 +1,141 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "Assets/AppIcon-*"
+      - ".github/workflows/build-windows.yml"
+      - "scripts/fetch_pdfium.sh"
+  tags:
+    - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PDFIUM_TAG: "chromium/8218"
+  APP_VERSION: "1.2.0"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "windows -> target"
+
+      - name: Download pinned PDFium (win-x64)
+        shell: pwsh
+        run: |
+          $dest = "windows/.pdfium-cache/win-x64"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $tgz = "$dest/pdfium-win-x64.tgz"
+          $url = "https://github.com/bblanchon/pdfium-binaries/releases/download/$env:PDFIUM_TAG/pdfium-win-x64.tgz"
+          Invoke-WebRequest -Uri $url -OutFile $tgz -UseBasicParsing
+          tar -xzf $tgz -C $dest
+          Remove-Item $tgz -Force
+          if (-not (Test-Path "$dest/bin/pdfium.dll")) {
+            throw "pdfium.dll missing after extraction"
+          }
+          "FOLIOPDF_PDFIUM_PATH=$((Resolve-Path "$dest/bin/pdfium.dll").Path)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Install UI dependencies, typecheck, and build
+        working-directory: windows
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run build
+
+      - name: Run Rust workspace tests (PDFium + Windows OCR)
+        working-directory: windows
+        run: cargo test --workspace -- --nocapture
+
+      - name: Build release executable (stripped, remapped paths)
+        shell: pwsh
+        working-directory: windows
+        run: |
+          $root = (Resolve-Path "..").Path
+          $env:RUSTFLAGS = "--remap-path-prefix=$root=."
+          cargo build --release --manifest-path src-tauri/Cargo.toml
+          if (-not (Test-Path "target/release/foliopdf.exe")) {
+            throw "Expected release executable target/release/foliopdf.exe not found"
+          }
+
+      - name: Privacy and secret gate on Windows binary
+        shell: pwsh
+        run: |
+          $exe = "windows/target/release/foliopdf.exe"
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)
+          $patterns = @(
+            '/Users/',
+            '@gmail\.com',
+            'BEGIN [A-Z ]* PRIVATE KEY',
+            'gh[pous]_[A-Za-z0-9]{20,}',
+            'AIza[0-9A-Za-z_-]{20,}',
+            'AKIA[0-9A-Z]{16}',
+            'xox[baprs]-[A-Za-z0-9-]{10,}'
+          )
+          foreach ($pat in $patterns) {
+            if ($ascii -match $pat) {
+              throw "Privacy/secret gate failed: matched pattern $pat"
+            }
+          }
+          Write-Host "WINDOWS_PRIVACY_GATE=OK"
+
+      - name: Package portable Windows x64 zip
+        shell: pwsh
+        run: |
+          $stage = "windows-dist/FolioPDF"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "windows/target/release/foliopdf.exe" "$stage/FolioPDF.exe"
+          Copy-Item "windows/.pdfium-cache/win-x64/bin/pdfium.dll" "$stage/pdfium.dll"
+          Copy-Item "LICENSE" "$stage/LICENSE"
+          @"
+          FolioPDF for Windows (Portable v$env:APP_VERSION)
+          =================================================
+
+          1. Keep FolioPDF.exe and pdfium.dll in the same folder.
+          2. Double-click FolioPDF.exe to launch.
+          3. First launch (unsigned open-source build): if Windows SmartScreen appears,
+             click "More info" -> "Run anyway".
+          4. Requirements: Windows 10 (1809+) or Windows 11 with Microsoft Edge WebView2
+             Runtime (pre-installed on Windows 11 and modern Windows 10).
+          5. Offline OCR: uses Windows built-in OCR (Windows.Media.Ocr). To recognize
+             Korean text in scanned PDFs, install the Korean Language Pack in
+             Settings -> Time & language -> Language & region.
+
+          Privacy: 100% offline. Signatures and stamps are saved locally inside
+          %APPDATA%\io.github.hwanmago.foliopdf.
+          "@ | Set-Content -Path "$stage/README-Windows.txt" -Encoding UTF8
+
+          $zipName = "FolioPDF-v$env:APP_VERSION-windows-x64.zip"
+          Compress-Archive -Path "$stage/*" -DestinationPath $zipName -Force
+          $hash = (Get-FileHash -Algorithm SHA256 $zipName).Hash.ToLower()
+          Write-Host "Archive: $zipName"
+          Write-Host "SHA256: $hash"
+          "$hash  $zipName" | Set-Content -Path "$zipName.sha256" -Encoding ASCII
+
+      - name: Upload Windows portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FolioPDF-v${{ env.APP_VERSION }}-windows-x64
+          path: |
+            FolioPDF-v${{ env.APP_VERSION }}-windows-x64.zip
+            FolioPDF-v${{ env.APP_VERSION }}-windows-x64.zip.sha256
+          if-no-files-found: error

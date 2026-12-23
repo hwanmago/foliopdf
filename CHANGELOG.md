@@ -2,6 +2,30 @@
 
 All notable changes to **FolioPDF** are documented in this file.
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- **FolioPDF for Windows (Portable x64)**: Added a full cross-platform Rust Core + PDFium + `Windows.Media.Ocr` + Tauri 2 desktop app under `windows/` with full feature parity:
+  - In-place Korean & English text editing with content-stream & shared Form XObject stripping (zero ghost text), Korean IME composition guards, and style-only/repeated save cycles.
+  - Permanent redaction (including partial right-side redactions and rotated pages) with strict abort (`RedactionStripFailed`) if any content stream cannot be decoded/stripped.
+  - Offline Windows OCR (`Windows.Media.Ocr`) preferring Korean (`ko-KR`/`ko`) with hybrid merge and drag-to-edit region support.
+  - Reusable local signature pad, stamp library with smart white/gray paper background removal + live checkerboard preview, built-in Korean seal generator, and 4-corner resize handles + Inspector size slider.
+  - Page organizer (drag-to-reorder, rotate, insert blank, duplicate, delete, merge, extract), annotations, document search, metadata editing, and multi-step undo/redo.
+  - Metadata-free Windows `.ico` and Tauri icons generated from the Stamping Desk Cat mascot (`windows/src-tauri/icons/`).
+- **Automated Windows CI**: Added `.github/workflows/build-windows.yml` to fetch pinned PDFium (`chromium/8218`), run the Rust/PDFium/Windows OCR test suite, build the stripped release binary, run a privacy/secret gate, and publish `FolioPDF-v1.2.0-windows-x64.zip`.
+
+### 한국어 업데이트 노트 (v1.2.0)
+- **Windows용 FolioPDF 추가 (포터블 x64)**: `windows/` 폴더에 **Rust 코어 + PDFium + `Windows.Media.Ocr` + Tauri 2** 기반 Windows 네이티브 PDF 편집기를 추가했습니다.
+  - 잔상 없는 한국어/영어 텍스트 직접 수정(스트림·공유 Form XObject 제거, 한글 IME 조합 보호, 반복 저장).
+  - 영구 가림 처리(우측 부분 가림, 회전 페이지 보존, 스트림 디코딩 실패 시 저장 중단 보호).
+  - 오프라인 Windows 내장 OCR(`Windows.Media.Ocr`, 한국어 우선) 및 빈 영역 드래그 수정.
+  - 로컬 서명·도장 보관함, 도장 배경 자동 투명화(실시간 미리보기·민감도 슬라이더), 한글 인감 생성기, 4모서리 크기 조절 핸들.
+  - 페이지 관리(순서 변경·회전·빈 페이지·복제·삭제·병합·추출), 주석, 검색, 메타데이터 편집, 실행 취소/다시 실행.
+  - 도장 찍는 고양이 마스코트 기반 메타데이터 없는 Windows `.ico` 아이콘 적용.
+- **Windows 자동 빌드 파이프라인**: GitHub Actions(`windows-latest`)에서 PDFium(`chromium/8218`) 다운로드 → 전체 테스트(PDFium 라운드트립 + Windows OCR) → 릴리스 빌드 → 개인정보 스캔 → `FolioPDF-v1.2.0-windows-x64.zip` 패키징까지 자동화했습니다.
+
+---
+
 ## [1.1.1] - 2026-12-22
 
 ### Changed
