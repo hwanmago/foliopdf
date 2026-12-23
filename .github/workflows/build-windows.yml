@@ -8,8 +8,6 @@ on:
       - "Assets/AppIcon-*"
       - ".github/workflows/build-windows.yml"
       - "scripts/fetch_pdfium.sh"
-  tags:
-    - "v*"
   workflow_dispatch:
 
 permissions:
